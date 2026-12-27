@@ -1,0 +1,17 @@
+{
+  "name": "streamkit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cross-platform AI / LLM Streaming Chat & Partial-Markdown Kit",
+  "license": "MIT",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "test": "node --test packages/core/test/*.test.ts",
+    "test:core": "node --test packages/core/test/*.test.ts"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

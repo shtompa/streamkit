@@ -1,0 +1,169 @@
+[
+  {
+    "name": "basic_heading_and_paragraph",
+    "chunks": ["# Hel", "lo\n\nThis is a ", "streaming **bold"],
+    "expectedBlockTypes": ["heading", "paragraph"],
+    "expectedLastBlock": {
+      "type": "paragraph",
+      "text": "This is a streaming **bold**",
+      "isComplete": false
+    }
+  },
+  {
+    "name": "unclosed_code_fence_streaming",
+    "chunks": ["Here is code:\n\n`", "``", "ts\nconst x = 1;\n", "console.log(x);"],
+    "expectedBlockTypes": ["paragraph", "code"],
+    "expectedLastBlock": {
+      "type": "code",
+      "language": "ts",
+      "code": "const x = 1;\nconsole.log(x);",
+      "isComplete": false
+    }
+  },
+  {
+    "name": "four_backtick_fence_hides_partial_close",
+    "chunks": ["````md\n```js\n1+1\n```\n", "```"],
+    "expectedBlockTypes": ["code"],
+    "expectedLastBlock": {
+      "type": "code",
+      "language": "md",
+      "code": "```js\n1+1\n```",
+      "isComplete": false
+    }
+  },
+  {
+    "name": "closed_code_fence_followed_by_text",
+    "chunks": ["```py\nprint(1)\n```\n\nDone!"],
+    "expectedBlockTypes": ["code", "paragraph"],
+    "expectedLastBlock": {
+      "type": "paragraph",
+      "text": "Done!",
+      "isComplete": false
+    }
+  },
+  {
+    "name": "thinking_block_streaming",
+    "chunks": ["<think>\nLet me plan ", "this step.\n</think>\n\nAnswer ready."],
+    "expectedBlockTypes": ["thinking", "paragraph"],
+    "expectedLastBlock": {
+      "type": "paragraph",
+      "text": "Answer ready.",
+      "isComplete": false
+    }
+  },
+  {
+    "name": "thinking_mid_tag_prefix_buffered",
+    "chunks": ["# Hi\n\n<th"],
+    "expectedBlockTypes": ["heading"],
+    "expectedLastBlock": {
+      "type": "heading",
+      "level": 1,
+      "text": "Hi",
+      "isComplete": true
+    }
+  },
+  {
+    "name": "partial_link_healing",
+    "chunks": ["Visit [StreamKit](https://exam"],
+    "expectedBlockTypes": ["paragraph"],
+    "expectedLastBlock": {
+      "type": "paragraph",
+      "text": "Visit StreamKit",
+      "isComplete": false
+    }
+  },
+  {
+    "name": "partial_image_stripped_while_streaming",
+    "chunks": ["Preview: ![chart](https://cdn.exam"],
+    "expectedBlockTypes": ["paragraph"],
+    "expectedLastBlock": {
+      "type": "paragraph",
+      "text": "Preview: ",
+      "isComplete": false
+    }
+  },
+  {
+    "name": "nested_emphasis_lifo_healing",
+    "chunks": ["Mix *italic **bold"],
+    "expectedBlockTypes": ["paragraph"],
+    "expectedLastBlock": {
+      "type": "paragraph",
+      "text": "Mix *italic **bold***",
+      "isComplete": false
+    }
+  },
+  {
+    "name": "unordered_list_streaming",
+    "chunks": ["- First\n- Sec", "ond\n- Third"],
+    "expectedBlockTypes": ["list"],
+    "expectedLastBlock": {
+      "type": "list",
+      "ordered": false,
+      "items": ["First", "Second", "Third"],
+      "isComplete": false
+    }
+  },
+  {
+    "name": "partial_table_streaming",
+    "chunks": ["| Name | Role |\n| --- | --- |\n| Ada | Eng"],
+    "expectedBlockTypes": ["table"],
+    "expectedLastBlock": {
+      "type": "table",
+      "headers": ["Name", "Role"],
+      "rows": [["Ada", "Eng"]],
+      "isComplete": false
+    }
+  },
+  {
+    "name": "partial_table_separator_no_flash",
+    "chunks": ["| Name | Role |\n| --"],
+    "expectedBlockTypes": ["table"],
+    "expectedLastBlock": {
+      "type": "table",
+      "headers": ["Name", "Role"],
+      "rows": [],
+      "isComplete": false
+    }
+  },
+  {
+    "name": "display_math_streaming",
+    "chunks": ["Equation:\n\n$$\nE = mc", "^2"],
+    "expectedBlockTypes": ["paragraph", "math"],
+    "expectedLastBlock": {
+      "type": "math",
+      "tex": "E = mc^2",
+      "display": true,
+      "isComplete": false
+    }
+  },
+  {
+    "name": "display_math_single_line",
+    "chunks": ["$$a^2 + b^2 = c^2$$\n\nNext"],
+    "expectedBlockTypes": ["math", "paragraph"],
+    "expectedLastBlock": {
+      "type": "paragraph",
+      "text": "Next",
+      "isComplete": false
+    }
+  },
+  {
+    "name": "paragraph_terminated_by_thematic_break",
+    "chunks": ["Above\n---\nBelow"],
+    "expectedBlockTypes": ["paragraph", "thematic_break", "paragraph"],
+    "expectedLastBlock": {
+      "type": "paragraph",
+      "text": "Below",
+      "isComplete": false
+    }
+  },
+  {
+    "name": "inline_math_vs_currency",
+    "chunks": ["Price is $100 and formula is $x + y"],
+    "expectedBlockTypes": ["paragraph"],
+    "expectedLastBlock": {
+      "type": "paragraph",
+      "text": "Price is $100 and formula is $x + y$",
+      "isComplete": false
+    }
+  }
+]
