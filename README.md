@@ -201,8 +201,6 @@ streamkit/
 │   └── streaming-cases.json      # 21 cross-language golden streaming test vectors
 ├── scripts/
 │   └── bench.ts                  # Token-chunked streaming performance benchmark
-├── docs/
-│   └── PLAN.md                   # Multi-platform roadmap & architecture decisions
 ├── packages/
 │   ├── core/                     # @streamkit/core (zero dependencies)
 │   │   ├── package.json
@@ -242,18 +240,6 @@ streamkit/
 ```
 
 ---
-
-## Roadmap
-
-| Phase | Deliverables | Status |
-|---|---|---|
-| **Phase 0** | Shared spec (`v0.2.0`) & golden fixture suite | Done |
-| **Phase 1** | `@streamkit/core`, `@streamkit/adapters`, `@streamkit/react`, benchmark | Done |
-| **Phase 2** | `@streamkit/react-native` & `streamkit-compose` (Kotlin Multiplatform) | Done |
-| **Phase 3** | `streamkit_flutter` (Dart) & `StreamKitSwiftUI` (Swift Package Manager) | Done |
-| **Phase 4** | Docs site, optional plugin registry | Planned |
-
-Full details in [`docs/PLAN.md`](./docs/PLAN.md).
 
 ## License
 
