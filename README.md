@@ -212,11 +212,21 @@ streamkit/
 │   │   ├── tsconfig.json
 │   │   ├── src/                  # index, sse, providers (OpenAI, Anthropic, Gemini, Ollama)
 │   │   └── test/adapters.test.ts
-│   └── react/                    # @streamkit/react (headless hooks + pure controllers)
-│       ├── package.json
-│       ├── tsconfig.json
-│       ├── src/                  # index, controllers, hooks
-│       └── test/controllers.test.ts
+│   ├── react/                    # @streamkit/react (headless hooks + pure controllers)
+│   │   ├── package.json
+│   │   ├── tsconfig.json
+│   │   ├── src/                  # index, controllers, hooks
+│   │   └── test/controllers.test.ts
+│   ├── react-native/             # @streamkit/react-native (reuses @streamkit/core + FlatList helpers)
+│   │   ├── package.json
+│   │   ├── tsconfig.json
+│   │   ├── src/                  # index, scroll, hooks
+│   │   └── test/scroll.test.ts
+│   └── compose/                  # streamkit-compose (Kotlin Multiplatform zero-dep port)
+│       ├── build.gradle.kts
+│       └── src/
+│           ├── commonMain/kotlin/dev/streamkit/  # Types, Heal, Inline, StreamParser
+│           └── commonTest/kotlin/dev/streamkit/  # StreamParserTest
 ├── LICENSE                       # MIT
 └── package.json                  # Workspace root
 ```
@@ -229,7 +239,7 @@ streamkit/
 |---|---|---|
 | **Phase 0** | Shared spec (`v0.2.0`) & golden fixture suite | Done |
 | **Phase 1** | `@streamkit/core`, `@streamkit/adapters`, `@streamkit/react`, benchmark | Done |
-| **Phase 2** | `@streamkit/react-native` & `streamkit-compose` (Kotlin Multiplatform) | Planned |
+| **Phase 2** | `@streamkit/react-native` & `streamkit-compose` (Kotlin Multiplatform) | Done |
 | **Phase 3** | `streamkit_flutter` (Dart) & `StreamKitSwiftUI` (Swift Package Manager) | Planned |
 | **Phase 4** | Docs site, optional plugin registry | Planned |
 

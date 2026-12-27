@@ -1,0 +1,27 @@
+{
+  "name": "@streamkit/react-native",
+  "version": "0.1.0",
+  "description": "Thin React Native wrapper for StreamKit reusing @streamkit/core incremental block freezing and smart scroll state",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./scroll": "./src/scroll.ts"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "peerDependencies": {
+    "@streamkit/core": ">=0.2.0",
+    "react": ">=18.0.0",
+    "react-native": ">=0.72.0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.ts"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
