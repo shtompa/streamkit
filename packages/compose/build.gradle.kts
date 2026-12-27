@@ -1,9 +1,10 @@
 plugins {
     kotlin("multiplatform") version "2.0.21"
+    `maven-publish`
 }
 
-group = "dev.streamkit"
-version = "0.1.0"
+group = "com.shtompa.streamkit"
+version = "0.5.0"
 
 repositories {
     mavenCentral()
