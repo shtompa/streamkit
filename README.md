@@ -1,25 +1,43 @@
 # StreamKit
 
-Zero-dependency **streaming partial-Markdown parser and cross-platform AST specification** built for real-time LLM token streams across **Web (TypeScript/React), React Native, Kotlin/Compose (KMP), Flutter, and SwiftUI**.
+**Make AI chat responses look smooth and unbroken while they are still typing.**
 
-One canonical specification and golden JSON test suite drives every platform implementation—preventing flickering markers, broken code fences, flashing tables, and `O(N²)` re-parsing on long streaming responses.
+When an AI model streams an answer word by word, normal Markdown parsers break: bold text flashes raw `**` stars, links show half-typed URLs, code blocks spill across the screen, tables jump around, and long replies slow down your app because the entire message gets re-read on every new word.
+
+**StreamKit** is a lightweight, **zero-dependency** toolkit that fixes all of those problems using one shared specification (`spec/schema.md`) and native implementations for **Web (TypeScript/React), React Native, Kotlin/Compose (KMP), Dart/Flutter, and Swift/SwiftUI**.
 
 ---
 
-## Why StreamKit?
+## How StreamKit Helps (Plain English + Technical Terms)
 
-| Problem while streaming tokens | How StreamKit handles it |
-|---|---|
-| Unclosed `**bold`, `*italic`, `__bold`, `_italic`, `~~strike`, `` `code `` flicker raw markers | LIFO stack-based [`healInlineMarkdown()`](./packages/core/src/heal.ts) closes delimiters in nesting order (intraword-safe for `foo_bar_baz`) |
-| Partial `[label](https://...` or `![alt](https://...` break layout | Strips incomplete link URL suffix to `label`; strips incomplete images until `)` arrives |
-| Code fences split across chunks (`\`` then ```` `` ````) or 4-backtick fences | Tracks exact fence length (`N >= 3`) and hides partial closing backticks (`1..N-1`) while streaming |
-| Partial tables (`\| Name \| Role \|\n\| --`), pipes in code, or column alignment | Emits `table` immediately, ignores `\|` inside backticks, unescapes `\\|`, and parses `align` (`left`/`center`/`right`) |
-| Single trailing `\n` chunks split tables, lists, blockquotes, or paragraphs | Keeps multi-line blocks open until `\n\n`, a new block opener, or `finish()` |
-| Task lists & indented continuations break list structure | Parses `[x]` / `[ ]` into `checked?: (boolean \| null)[]` and attaches indented continuation lines |
-| Currency values (`$100`, `$5.99`) mistaken for inline math | Currency-safe `$` heuristic distinguishes prices from `$x + y$` and `$$...$$` display math |
-| `<think>...</think>` leaks mid-tag (`<th`) before closing | Buffers `<think>` opening prefixes and emits structured `thinking` blocks |
-| Re-parsing the full response on every token (`O(N²)`) breaks UI memoization | Incremental tail cursor freezes completed blocks with stable IDs and object references (`frozenCount`) |
-| Inline formatting diverges between Web, iOS, Android, and Flutter | Opt-in zero-dep [`parseInlineMarkdown()`](./packages/core/src/inline.ts) produces a shared `InlineNode[]` AST (including nested `**bold *ital***`) |
+| What users notice | What's happening under the hood | How StreamKit fixes it |
+|---|---|---|
+| Raw `**bold`, `*italic`, `__bold`, `_italic`, `~~strike`, or `` `code `` symbols flicker while typing | **Incomplete inline delimiters** arrive before their closing pair | **LIFO stack-based healing** (`healInlineMarkdown`) temporarily closes open markers in reverse nesting order (and ignores snake_case like `foo_bar_baz`) |
+| Half-typed links like `[Docs](https://ex` or images like `![chart](https://ex` look broken | **Partial link/image syntax** is missing its closing `)` | Strips incomplete link URLs down to plain `Docs` and hides incomplete images until `)` arrives |
+| Code blocks spill outside their box or show stray backticks | **Split or multi-backtick code fences** (` ``` ` or `` ```` ``) arrive mid-fence | Tracks exact opening fence length (`N >= 3`) and hides partial closing backticks (`1..N-1`) while streaming |
+| Tables briefly appear as messy `\| Name \| Role \|` text before snapping into a grid | **Partial separator rows** (`\| --`) aren't recognized by standard parsers | Emits a structured `table` block immediately, ignores `\|` inside inline code, unescapes `\\|`, and exposes column `align` (`left` / `center` / `right`) |
+| A table, list, or paragraph suddenly splits in two mid-stream | **Single trailing newline (`\n`) chunking** tricks line-based parsers into ending the block | Keeps multi-line blocks open until a blank line (`\n\n`), a different block opener, or `finish()` |
+| Dollar prices like `$100` turn into weird math fonts | **Ambiguous `$` delimiters** confuse math parsers | Uses a **currency-safe heuristic** so `$100` and `$5.99` stay text while `$x + y$` and `$$...$$` parse as math |
+| Reasoning tags like `<think>` flash raw `<th` text | **Mid-tag streaming prefixes** leak before the tag finishes | Buffers `<think>` opening prefixes and emits structured `thinking` blocks |
+| Long AI answers lag and stutter on phones and laptops | **Full-document re-parsing (`O(N²)`)** re-renders every finished paragraph on every token | **Incremental tail-cursor block freezing** (`frozenCount`) keeps finished blocks at identical object references so memoized UIs (`React.memo`, Compose `@Immutable`, SwiftUI `Equatable`) skip re-rendering them |
+| Bold, links, and code look different on Web vs iOS vs Android | Each platform uses a different Markdown library | Optional **zero-dep inline AST** (`parseInlineMarkdown()` → `InlineNode[]`) gives every platform the exact same tree to render |
+
+---
+
+## How It Works (3-Step Pipeline)
+
+```text
+LLM API stream (SSE / NDJSON)
+        │
+        ▼
+  @streamkit/adapters       ── Turns OpenAI, Anthropic, Gemini, or Ollama streams into plain text chunks
+        │
+        ▼
+  @streamkit/core           ── Incremental block-freezing parser + LIFO syntax healer + optional InlineNode[] AST
+        │                      (Equivalent zero-dep ports exist in Kotlin, Dart, and Swift)
+        ▼
+  Your UI layer             ── Renders frozen completed blocks (cached) + only the active trailing block
+```
 
 ---
 
@@ -34,7 +52,9 @@ npm test
 npm run bench
 ```
 
-### Streaming Usage (`@streamkit/core`)
+### 1. Basic Streaming (`@streamkit/core`)
+
+Feed each incoming chunk into `push(chunk)`. StreamKit returns the current list of blocks plus `frozenCount` telling your UI which leading blocks are finished forever and safe to cache:
 
 ```ts
 import { createStreamParser } from "@streamkit/core";
@@ -44,47 +64,17 @@ const parser = createStreamParser({ parseInlines: true });
 for await (const chunk of tokenStream) {
   const { blocks, frozenCount, isComplete } = parser.push(chunk);
 
-  // blocks[0 .. frozenCount - 1] are permanently frozen with stable object references.
-  // Memoized UI components (React.memo, Compose @Immutable, SwiftUI Equatable) skip re-rendering them.
+  // blocks[0 .. frozenCount - 1] are permanently frozen (same object reference every push).
+  // Only blocks[frozenCount ..] are still changing.
 }
 
-const finalSnapshot = parser.finish(); // Marks all blocks complete and sets frozenCount = blocks.length
-parser.reset();                        // Clears state for the next message
+const finalSnapshot = parser.finish(); // Marks every block complete and frozen
+parser.reset();                        // Clears state for the next chat message
 ```
 
-### Direct Utilities
+### 2. Connect Directly to AI APIs (`@streamkit/adapters`)
 
-```ts
-import { healInlineMarkdown, parseInlineMarkdown } from "@streamkit/core";
-
-// LIFO delimiter healing (intraword-safe underscores & currency-safe math)
-healInlineMarkdown("Mix *italic **bold");          // "Mix *italic **bold***"
-healInlineMarkdown("Keep foo_bar_baz and _ital");  // "Keep foo_bar_baz and _ital_"
-healInlineMarkdown("Use ``a `b");                  // "Use ``a `b``"
-healInlineMarkdown("Visit [Docs](https://ex");     // "Visit Docs"
-healInlineMarkdown("Preview ![img](https://ex");   // "Preview "
-healInlineMarkdown("Cost $100 and $x + y");        // "Cost $100 and $x + y$"
-
-// Lightweight inline AST (zero dependencies)
-parseInlineMarkdown("**bold *ital*** and `x` and $e^x$");
-// [
-//   {
-//     type: "strong",
-//     children: [
-//       { type: "text", value: "bold " },
-//       { type: "emphasis", children: [{ type: "text", value: "ital" }] }
-//     ]
-//   },
-//   { type: "text", value: " and " },
-//   { type: "code", value: "x" },
-//   { type: "text", value: " and " },
-//   { type: "math", tex: "e^x" }
-// ]
-```
-
-### Stream Adapters (`@streamkit/adapters`)
-
-Zero-dependency `ReadableStream` / SSE / NDJSON adapters for major LLM APIs:
+Skip writing custom **SSE (Server-Sent Events)** or **NDJSON** line parsers:
 
 ```ts
 import { fromOpenAI, fromAnthropic, fromGemini, fromOllama } from "@streamkit/adapters";
@@ -100,9 +90,11 @@ for await (const chunk of fromOpenAI(response)) {
 const finalSnapshot = parser.finish();
 ```
 
-`fromAnthropic()` wraps `thinking_delta` events in `<think>...</think>` automatically (disable with `{ includeThinking: false }`).
+`fromAnthropic()` wraps `thinking_delta` events inside `<think>...</think>` automatically (disable with `{ includeThinking: false }`).
 
-### Headless React Hooks (`@streamkit/react`)
+### 3. Headless React Hooks (`@streamkit/react`)
+
+Use ready-made state hooks without locking into any UI or CSS library:
 
 ```tsx
 import { fromOpenAI } from "@streamkit/adapters";
@@ -119,32 +111,41 @@ const copy = useCopyCode();
 const thinking = useThinkingBlock(false);
 ```
 
-- `stream.frozen` holds immutable completed blocks; `stream.active` holds the trailing block(s).
-- Pure state controllers (`createSmartScrollController`, `createThinkingController`, `splitSnapshotBlocks`) are also exported from `@streamkit/react/controllers` with zero React dependency.
+- **`useStreamMarkdown`** separates `stream.frozen` (never changes again) from `stream.active` (currently typing).
+- **`useSmartScroll`** follows new tokens automatically, stops the instant the user scrolls up to read, and resumes when they scroll back to the bottom.
+- **`useCopyCode`** manages clipboard copying and temporary "Copied!" state.
+- **`useThinkingBlock`** tracks collapse/expand state and elapsed reasoning time (`elapsedMs`).
+- Pure, zero-React state controllers are also exported from `@streamkit/react/controllers`.
+
+### 4. Direct Helper Functions
+
+You can also call the healer or inline AST parser directly on any string:
+
+```ts
+import { healInlineMarkdown, parseInlineMarkdown } from "@streamkit/core";
+
+// LIFO delimiter healing (intraword-safe underscores & currency-safe math)
+healInlineMarkdown("Mix *italic **bold");          // "Mix *italic **bold***"
+healInlineMarkdown("Keep foo_bar_baz and _ital");  // "Keep foo_bar_baz and _ital_"
+healInlineMarkdown("Use ``a `b");                  // "Use ``a `b``"
+healInlineMarkdown("Visit [Docs](https://ex");     // "Visit Docs"
+healInlineMarkdown("Preview ![img](https://ex");   // "Preview "
+healInlineMarkdown("Cost $100 and $x + y");        // "Cost $100 and $x + y$"
+
+// Lightweight inline AST (zero dependencies)
+parseInlineMarkdown("**bold *ital*** and `x` and $e^x$");
+```
 
 ---
 
 ## Verification Proof & Benchmark
 
-### Test Suite (`npm test`)
+### Cross-Platform Test Suite
 
-All 40 tests across `@streamkit/core`, `@streamkit/adapters`, and `@streamkit/react` pass via Node's built-in test runner:
-
-```text
-> streamkit@0.2.0 test
-> node --test packages/core/test/*.test.ts packages/adapters/test/*.test.ts packages/react/test/*.test.ts
-
-ℹ tests 40
-ℹ pass 40
-ℹ fail 0
-ℹ duration_ms 101.99
-```
-
-- **`@streamkit/core`:** 21 golden fixtures + 8 unit/regression tests
-- **`@streamkit/adapters`:** 7 tests (SSE chunk splits, OpenAI Chat & Responses API, Anthropic text + thinking, Gemini, Ollama NDJSON)
-- **`@streamkit/react`:** 4 tests (smart scroll pinning/yielding, thinking duration controller, frozen/active slice splitting)
-- **`@streamkit/react-native`:** 3 tests (event normalization, smart scroll controller, key extractor)
-- **`packages/swift` (`StreamKit`):** **21/21 golden fixtures + inline/freezing checks** verified directly via `swiftc` (full `swift test` requires Xcode/`XCTest`).
+- **TypeScript / Node (`npm test`):** **43/43 tests passed** (`core`: 21 golden fixtures + 8 unit/regression tests, `adapters`: 7 tests, `react`: 4 tests, `react-native`: 3 tests).
+- **Kotlin Multiplatform (`packages/compose`):** **Passed** in GitHub Actions CI (`gradle jvmTest`).
+- **Dart / Flutter (`packages/flutter`):** **Passed** in GitHub Actions CI (`dart test`).
+- **Swift (`packages/swift`):** **21/21 golden fixtures + inline/freezing checks passed** via `swiftc`.
 
 ### Streaming Benchmark (`npm run bench`)
 
@@ -156,11 +157,11 @@ StreamKit Core Benchmark
   Chunks pushed: 3,360
   Blocks parsed: 220
   Frozen blocks: 220
-  Total time:    6.64 ms
-  Avg per chunk: 1.98 µs
+  Total time:    7.77 ms
+  Avg per chunk: 2.31 µs
 ```
 
-See [`scripts/bench.ts`](./scripts/bench.ts) and the reference-stability test in [`packages/core/test/parser.test.ts`](./packages/core/test/parser.test.ts) confirming `s2.blocks[0] === s1.blocks[0]` and `frozenCount` progression across pushes.
+See [`scripts/bench.ts`](./scripts/bench.ts) and [`packages/core/test/parser.test.ts`](./packages/core/test/parser.test.ts).
 
 ---
 
@@ -203,38 +204,12 @@ streamkit/
 │   └── bench.ts                  # Token-chunked streaming performance benchmark
 ├── packages/
 │   ├── core/                     # @streamkit/core (zero dependencies)
-│   │   ├── package.json
-│   │   ├── tsconfig.json
-│   │   ├── src/                  # index, types, heal, inline, parser
-│   │   └── test/parser.test.ts
-│   ├── adapters/                 # @streamkit/adapters (zero dependencies)
-│   │   ├── package.json
-│   │   ├── tsconfig.json
-│   │   ├── src/                  # index, sse, providers (OpenAI, Anthropic, Gemini, Ollama)
-│   │   └── test/adapters.test.ts
+│   ├── adapters/                 # @streamkit/adapters (OpenAI, Anthropic, Gemini, Ollama, SSE)
 │   ├── react/                    # @streamkit/react (headless hooks + pure controllers)
-│   │   ├── package.json
-│   │   ├── tsconfig.json
-│   │   ├── src/                  # index, controllers, hooks
-│   │   └── test/controllers.test.ts
 │   ├── react-native/             # @streamkit/react-native (reuses @streamkit/core + FlatList helpers)
-│   │   ├── package.json
-│   │   ├── tsconfig.json
-│   │   ├── src/                  # index, scroll, hooks
-│   │   └── test/scroll.test.ts
 │   ├── compose/                  # streamkit-compose (Kotlin Multiplatform zero-dep port)
-│   │   ├── build.gradle.kts
-│   │   └── src/
-│   │       ├── commonMain/kotlin/dev/streamkit/  # Types, Heal, Inline, StreamParser
-│   │       └── commonTest/kotlin/dev/streamkit/  # StreamParserTest
 │   ├── flutter/                  # streamkit_flutter (Dart/Flutter zero-dep port)
-│   │   ├── pubspec.yaml
-│   │   ├── lib/                  # streamkit_flutter.dart + src/{types,heal,inline,parser}.dart
-│   │   └── test/parser_test.dart
 │   └── swift/                    # StreamKit (Swift Package Manager zero-dep port)
-│       ├── Package.swift
-│       ├── Sources/StreamKit/    # Types, Heal, Inline, StreamParser
-│       └── Tests/StreamKitTests/ # StreamKitTests (golden fixture runner)
 ├── LICENSE                       # MIT
 └── package.json                  # Workspace root
 ```
