@@ -1,4 +1,4 @@
-package dev.streamkit
+package com.shtompa.streamkit
 
 private const val THINK_OPEN = "<think>"
 private const val THINK_CLOSE = "</think>"

@@ -1,4 +1,4 @@
-package dev.streamkit
+package com.shtompa.streamkit
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

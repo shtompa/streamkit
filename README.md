@@ -41,6 +41,96 @@ LLM API stream (SSE / NDJSON)
 
 ---
 
+## Install & Import
+
+StreamKit is zero-dependency on every platform. Today, packages are ready to consume directly from GitHub (`v0.5.0`) or publish to your own registry via `maven-publish` (not yet published to npm, pub.dev, or Maven Central).
+
+### Kotlin / Android / Compose Multiplatform (`com.shtompa.streamkit`)
+
+Add the coordinate via **Maven Local / GitHub Packages / JitPack** (configured with `maven-publish` in [`packages/compose/build.gradle.kts`](./packages/compose/build.gradle.kts)):
+
+```kotlin
+// settings.gradle.kts
+dependencyResolutionManagement {
+    repositories {
+        mavenLocal()
+        maven { url = uri("https://jitpack.io") }
+        mavenCentral()
+    }
+}
+
+// build.gradle.kts
+dependencies {
+    implementation("com.shtompa.streamkit:streamkit:0.5.0")
+}
+```
+
+Or publish locally from the repo in one command:
+
+```bash
+cd packages/compose && gradle publishToMavenLocal
+```
+
+```kotlin
+import com.shtompa.streamkit.StreamParser
+import com.shtompa.streamkit.StreamParserOptions
+import com.shtompa.streamkit.healInlineMarkdown
+import com.shtompa.streamkit.parseInlineMarkdown
+
+val parser = StreamParser(StreamParserOptions(parseInlines = true))
+val snapshot = parser.push("# Hello\n\nStreaming **bold")
+```
+
+### Dart / Flutter (`streamkit_flutter`)
+
+```yaml
+# pubspec.yaml
+dependencies:
+  streamkit_flutter:
+    git:
+      url: https://github.com/shtompa/streamkit.git
+      path: packages/flutter
+      ref: v0.5.0
+```
+
+```dart
+import 'package:streamkit_flutter/streamkit_flutter.dart';
+
+final parser = StreamParser(const StreamParserOptions(parseInlines: true));
+final snapshot = parser.push('# Hello\n\nStreaming **bold');
+```
+
+### Swift / SwiftUI (`StreamKit` — Swift Package Manager)
+
+```swift
+// Package.swift
+dependencies: [
+    .package(url: "https://github.com/shtompa/streamkit.git", from: "0.5.0")
+]
+```
+
+*(Note: `Package.swift` lives in `packages/swift/` in this monorepo, so in Xcode/SPM you can also add it as a local package referencing `packages/swift`.)*
+
+```swift
+import StreamKit
+
+let parser = StreamParser(options: .init(parseInlines: true))
+let snapshot = parser.push("# Hello\n\nStreaming **bold")
+```
+
+### TypeScript / React / React Native
+
+Clone or add the repo as a workspace dependency (`packages/core`, `packages/adapters`, `packages/react`, `packages/react-native`):
+
+```bash
+git clone https://github.com/shtompa/streamkit.git
+cd streamkit
+npm test
+npm run bench
+```
+
+---
+
 ## Quickstart
 
 **Requirements:** Node.js `>= 22.0.0` (zero runtime dependencies).

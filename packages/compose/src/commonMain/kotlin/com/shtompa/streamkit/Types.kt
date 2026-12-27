@@ -1,4 +1,4 @@
-package dev.streamkit
+package com.shtompa.streamkit
 
 /**
  * Lightweight inline AST node matching spec/schema.md v0.2.0.

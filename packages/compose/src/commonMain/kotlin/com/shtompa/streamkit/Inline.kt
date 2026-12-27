@@ -1,4 +1,4 @@
-package dev.streamkit
+package com.shtompa.streamkit
 
 private val INLINE_CURRENCY_REGEX = Regex("""^\d+(?:[.,]\d+)*(?:$|[\s,.;:!?)/])""")
 

@@ -1,4 +1,4 @@
-package dev.streamkit
+package com.shtompa.streamkit
 
 private val PARTIAL_IMAGE_REGEX = Regex("""!\[[^\]\n]*]\([^)\n]*$""")
 private val PARTIAL_LINK_REGEX = Regex("""\[([^\]\n]+)]\([^)\n]*$""")
