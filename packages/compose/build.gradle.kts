@@ -3,8 +3,8 @@ plugins {
     `maven-publish`
 }
 
-group = "com.shtompa.streamkit"
-version = (findProperty("releaseVersion") as String?)?.takeIf { it.isNotBlank() } ?: "0.7.0"
+group = "com.github.shtompa"
+version = (findProperty("releaseVersion") as String?)?.takeIf { it.isNotBlank() } ?: "0.7.1"
 
 repositories {
     mavenCentral()
@@ -22,19 +22,6 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
-        }
-    }
-}
-
-publishing {
-    repositories {
-        maven {
-            name = "GitHubPackages"
-            url = uri("https://maven.pkg.github.com/shtompa/streamkit")
-            credentials {
-                username = (findProperty("gpr.user") as String?) ?: System.getenv("GITHUB_ACTOR")
-                password = (findProperty("gpr.key") as String?) ?: System.getenv("GITHUB_TOKEN")
-            }
         }
     }
 }
