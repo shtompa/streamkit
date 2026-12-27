@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "com.shtompa.streamkit"
-version = "0.5.0"
+version = (findProperty("releaseVersion") as String?)?.takeIf { it.isNotBlank() } ?: "0.7.0"
 
 repositories {
     mavenCentral()
@@ -22,6 +22,19 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
+        }
+    }
+}
+
+publishing {
+    repositories {
+        maven {
+            name = "GitHubPackages"
+            url = uri("https://maven.pkg.github.com/shtompa/streamkit")
+            credentials {
+                username = (findProperty("gpr.user") as String?) ?: System.getenv("GITHUB_ACTOR")
+                password = (findProperty("gpr.key") as String?) ?: System.getenv("GITHUB_TOKEN")
+            }
         }
     }
 }

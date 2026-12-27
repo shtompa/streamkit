@@ -47,21 +47,27 @@ StreamKit is zero-dependency on every platform. Today, packages are ready to con
 
 ### Kotlin / Android / Compose Multiplatform (`com.shtompa.streamkit`)
 
-Add the coordinate via **Maven Local / GitHub Packages / JitPack** (configured with `maven-publish` in [`packages/compose/build.gradle.kts`](./packages/compose/build.gradle.kts)):
+Published automatically to **GitHub Packages** on every `v*` release tag (`packages/compose/build.gradle.kts`). Because GitHub Packages requires authentication even for public repositories, supply a GitHub username and personal access token (`read:packages` scope):
 
 ```kotlin
 // settings.gradle.kts
 dependencyResolutionManagement {
     repositories {
-        mavenLocal()
-        maven { url = uri("https://jitpack.io") }
+        maven {
+            name = "GitHubPackages"
+            url = uri("https://maven.pkg.github.com/shtompa/streamkit")
+            credentials {
+                username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GITHUB_ACTOR")
+                password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("GITHUB_TOKEN")
+            }
+        }
         mavenCentral()
     }
 }
 
 // build.gradle.kts
 dependencies {
-    implementation("com.shtompa.streamkit:streamkit:0.5.0")
+    implementation("com.shtompa.streamkit:streamkit:0.7.0")
 }
 ```
 
