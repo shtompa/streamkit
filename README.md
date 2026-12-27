@@ -143,6 +143,8 @@ All 40 tests across `@streamkit/core`, `@streamkit/adapters`, and `@streamkit/re
 - **`@streamkit/core`:** 21 golden fixtures + 8 unit/regression tests
 - **`@streamkit/adapters`:** 7 tests (SSE chunk splits, OpenAI Chat & Responses API, Anthropic text + thinking, Gemini, Ollama NDJSON)
 - **`@streamkit/react`:** 4 tests (smart scroll pinning/yielding, thinking duration controller, frozen/active slice splitting)
+- **`@streamkit/react-native`:** 3 tests (event normalization, smart scroll controller, key extractor)
+- **`packages/swift` (`StreamKit`):** **21/21 golden fixtures + inline/freezing checks** verified directly via `swiftc` (full `swift test` requires Xcode/`XCTest`).
 
 ### Streaming Benchmark (`npm run bench`)
 
@@ -222,11 +224,19 @@ streamkit/
 │   │   ├── tsconfig.json
 │   │   ├── src/                  # index, scroll, hooks
 │   │   └── test/scroll.test.ts
-│   └── compose/                  # streamkit-compose (Kotlin Multiplatform zero-dep port)
-│       ├── build.gradle.kts
-│       └── src/
-│           ├── commonMain/kotlin/dev/streamkit/  # Types, Heal, Inline, StreamParser
-│           └── commonTest/kotlin/dev/streamkit/  # StreamParserTest
+│   ├── compose/                  # streamkit-compose (Kotlin Multiplatform zero-dep port)
+│   │   ├── build.gradle.kts
+│   │   └── src/
+│   │       ├── commonMain/kotlin/dev/streamkit/  # Types, Heal, Inline, StreamParser
+│   │       └── commonTest/kotlin/dev/streamkit/  # StreamParserTest
+│   ├── flutter/                  # streamkit_flutter (Dart/Flutter zero-dep port)
+│   │   ├── pubspec.yaml
+│   │   ├── lib/                  # streamkit_flutter.dart + src/{types,heal,inline,parser}.dart
+│   │   └── test/parser_test.dart
+│   └── swift/                    # StreamKit (Swift Package Manager zero-dep port)
+│       ├── Package.swift
+│       ├── Sources/StreamKit/    # Types, Heal, Inline, StreamParser
+│       └── Tests/StreamKitTests/ # StreamKitTests (golden fixture runner)
 ├── LICENSE                       # MIT
 └── package.json                  # Workspace root
 ```
@@ -240,7 +250,7 @@ streamkit/
 | **Phase 0** | Shared spec (`v0.2.0`) & golden fixture suite | Done |
 | **Phase 1** | `@streamkit/core`, `@streamkit/adapters`, `@streamkit/react`, benchmark | Done |
 | **Phase 2** | `@streamkit/react-native` & `streamkit-compose` (Kotlin Multiplatform) | Done |
-| **Phase 3** | `streamkit_flutter` (Dart) & `StreamKitSwiftUI` (Swift Package Manager) | Planned |
+| **Phase 3** | `streamkit_flutter` (Dart) & `StreamKitSwiftUI` (Swift Package Manager) | Done |
 | **Phase 4** | Docs site, optional plugin registry | Planned |
 
 Full details in [`docs/PLAN.md`](./docs/PLAN.md).
