@@ -1,4 +1,4 @@
-type EmphasisMarker = "***" | "**" | "*" | "~~" | "$";
+type EmphasisMarker = "***" | "**" | "*" | "__" | "_" | "~~" | "$";
 
 function countRun(str: string, start: number, ch: string): number {
   let end = start;
@@ -8,21 +8,19 @@ function countRun(str: string, start: number, ch: string): number {
   return end - start;
 }
 
+function isWordChar(ch: string | undefined): boolean {
+  return ch !== undefined && /[A-Za-z0-9]/.test(ch);
+}
+
 /**
  * Heuristic to avoid treating currency values like "$100" or "$5.99" as inline math openers.
- * A `$` is treated as math only if:
- * - it is not followed by whitespace
- * - it is not followed solely by digits/currency punctuation up to whitespace/end
  */
 function isLikelyMathOpener(str: string, pos: number): boolean {
   const next = str[pos + 1];
   if (!next || /\s/.test(next)) return false;
 
-  // Check if it looks like a currency token (e.g., $100, $1,200.50, $9/mo)
   const rest = str.slice(pos + 1);
   if (/^\d+(?:[.,]\d+)*(?:$|[\s,.;:!?)/])/.test(rest)) {
-    // Only treat as math if there is a clear math operator/closing $ later on the same line
-    // Actually if someone writes "$100 and $200", both start with digits.
     return false;
   }
   return true;
@@ -31,7 +29,6 @@ function isLikelyMathOpener(str: string, pos: number): boolean {
 function toggleStack(stack: EmphasisMarker[], marker: EmphasisMarker): void {
   const idx = stack.lastIndexOf(marker);
   if (idx !== -1) {
-    // Pop matching opener and anything orphaned inside it
     stack.splice(idx);
     return;
   }
@@ -40,8 +37,8 @@ function toggleStack(stack: EmphasisMarker[], marker: EmphasisMarker): void {
 
 /**
  * Safely heals incomplete inline Markdown syntax using a stack-based scanner
- * so streaming tokens do not flicker raw markers (`**`, `*`, `~~`, `` ` ``,
- * `$`, partial `[label](url`, or partial `![alt](url`).
+ * so streaming tokens do not flicker raw markers (`**`, `*`, `__`, `_`, `~~`,
+ * `` ` ``, `$`, partial `[label](url`, or partial `![alt](url`).
  */
 export function healInlineMarkdown(input: string): string {
   if (!input) return input;
@@ -102,17 +99,46 @@ export function healInlineMarkdown(input: string): string {
 
     if (inMath) continue;
 
-    // Emphasis / strikethrough delimiters
+    // Asterisk emphasis delimiters
     if (ch === "*") {
       const run = countRun(text, i, "*");
       if (run >= 3) {
         toggleStack(stack, "***");
-        i += 2; // consume 3 chars; any extra * will be handled next iteration
+        i += 2;
       } else if (run === 2) {
         toggleStack(stack, "**");
         i += 1;
       } else {
         toggleStack(stack, "*");
+      }
+      continue;
+    }
+
+    // Underscore emphasis delimiters (intraword-safe: ignores foo_bar_baz)
+    if (ch === "_") {
+      const run = countRun(text, i, "_");
+      const prev = text[i - 1];
+      const next = text[i + run];
+      const canOpen = !isWordChar(prev);
+      const canClose = !isWordChar(next);
+
+      if (run === 2) {
+        const idx = stack.lastIndexOf("__");
+        if (idx !== -1 && canClose) {
+          stack.splice(idx);
+        } else if (idx === -1 && canOpen) {
+          stack.push("__");
+        }
+        i += 1;
+      } else if (run === 1) {
+        const idx = stack.lastIndexOf("_");
+        if (idx !== -1 && canClose) {
+          stack.splice(idx);
+        } else if (idx === -1 && canOpen) {
+          stack.push("_");
+        }
+      } else {
+        i += run - 1;
       }
       continue;
     }

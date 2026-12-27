@@ -53,6 +53,47 @@ test("healInlineMarkdown closes dangling inline markers with LIFO stack", () => 
   assert.equal(healInlineMarkdown("Math $a + b"), "Math $a + b$");
   assert.equal(healInlineMarkdown("Ignore \\*lit"), "Ignore \\*lit");
   assert.equal(healInlineMarkdown("Ignore \\**lit"), "Ignore \\**lit*");
+  assert.equal(healInlineMarkdown("Keep foo_bar_baz intact"), "Keep foo_bar_baz intact");
+  assert.equal(healInlineMarkdown("Heal _under"), "Heal _under_");
+  assert.equal(healInlineMarkdown("Heal __double"), "Heal __double__");
+});
+
+test("parseInlineMarkdown handles nested strong/emphasis and underscores", () => {
+  assert.deepEqual(parseInlineMarkdown("**bold *ital***"), [
+    {
+      type: "strong",
+      children: [
+        { type: "text", value: "bold " },
+        { type: "emphasis", children: [{ type: "text", value: "ital" }] },
+      ],
+    },
+  ]);
+
+  assert.deepEqual(parseInlineMarkdown("hi _world_ and __bold__ and foo_bar_baz"), [
+    { type: "text", value: "hi " },
+    { type: "emphasis", children: [{ type: "text", value: "world" }] },
+    { type: "text", value: " and " },
+    { type: "strong", children: [{ type: "text", value: "bold" }] },
+    { type: "text", value: " and foo_bar_baz" },
+  ]);
+});
+
+test("single trailing newline does not prematurely freeze multi-line blocks", () => {
+  const cases: Array<[string, string, string, string]> = [
+    ["list", "- one\n", "- two\n", "list"],
+    ["blockquote", "> line 1\n", "> line 2\n", "blockquote"],
+    ["table", "| A | B |\n| --- | --- |\n| 1 | 2 |\n", "| 3 | 4 |\n", "table"],
+    ["paragraph", "hello\n", "world\n", "paragraph"],
+  ];
+
+  for (const [label, c1, c2, expectedType] of cases) {
+    const parser = createStreamParser();
+    const s1 = parser.push(c1);
+    assert.equal(s1.frozenCount, 0, `${label} should not freeze on single trailing newline`);
+    const s2 = parser.push(c2);
+    assert.equal(s2.blocks.length, 1, `${label} should remain a single block across newline chunk`);
+    assert.equal(s2.blocks[0].type, expectedType);
+  }
 });
 
 test("parseInlineMarkdown produces lightweight cross-platform AST", () => {

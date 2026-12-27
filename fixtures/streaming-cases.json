@@ -165,5 +165,62 @@
       "text": "Price is $100 and formula is $x + y$",
       "isComplete": false
     }
+  },
+  {
+    "name": "table_survives_single_trailing_newline",
+    "chunks": ["| A | B |\n| :--- | ---: |\n| 1 | 2 |\n", "| 3 | 4 |\n"],
+    "expectedBlockTypes": ["table"],
+    "expectedLastBlock": {
+      "type": "table",
+      "headers": ["A", "B"],
+      "align": ["left", "right"],
+      "rows": [["1", "2"], ["3", "4"]],
+      "isComplete": false
+    }
+  },
+  {
+    "name": "table_code_pipe_and_escaped_pipe",
+    "chunks": ["| Expr | Desc |\n| --- | :---: |\n| `a | b` | x \\| y |"],
+    "expectedBlockTypes": ["table"],
+    "expectedLastBlock": {
+      "type": "table",
+      "headers": ["Expr", "Desc"],
+      "align": [null, "center"],
+      "rows": [["`a | b`", "x | y"]],
+      "isComplete": false
+    }
+  },
+  {
+    "name": "list_with_indented_continuation",
+    "chunks": ["- item 1\n  continued line\n- item 2"],
+    "expectedBlockTypes": ["list"],
+    "expectedLastBlock": {
+      "type": "list",
+      "ordered": false,
+      "items": ["item 1\ncontinued line", "item 2"],
+      "isComplete": false
+    }
+  },
+  {
+    "name": "task_list_streaming",
+    "chunks": ["- [x] Done\n- [ ] To", "do"],
+    "expectedBlockTypes": ["list"],
+    "expectedLastBlock": {
+      "type": "list",
+      "ordered": false,
+      "items": ["Done", "Todo"],
+      "checked": [true, false],
+      "isComplete": false
+    }
+  },
+  {
+    "name": "underscore_emphasis_intraword_safe",
+    "chunks": ["Keep foo_bar_baz and heal _ital"],
+    "expectedBlockTypes": ["paragraph"],
+    "expectedLastBlock": {
+      "type": "paragraph",
+      "text": "Keep foo_bar_baz and heal _ital_",
+      "isComplete": false
+    }
   }
 ]

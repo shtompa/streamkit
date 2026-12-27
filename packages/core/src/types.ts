@@ -41,11 +41,15 @@ export type MathBlock = {
   isComplete: boolean;
 };
 
+export type TableAlign = "left" | "center" | "right" | null;
+
 export type ListBlock = {
   id: string;
   type: "list";
   ordered: boolean;
   items: string[];
+  /** Optional task list state per item (`true` = `[x]`, `false` = `[ ]`, `null` = normal item). */
+  checked?: (boolean | null)[];
   itemInlines?: InlineNode[][];
   isComplete: boolean;
 };
@@ -63,6 +67,7 @@ export type TableBlock = {
   type: "table";
   headers: string[];
   rows: string[][];
+  align?: TableAlign[];
   headerInlines?: InlineNode[][];
   rowInlines?: InlineNode[][][];
   isComplete: boolean;

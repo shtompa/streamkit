@@ -1,4 +1,4 @@
-# StreamKit Shared Specification (v0.2.0 Draft)
+# StreamKit Shared Specification (v0.2.0)
 
 Every platform implementation (`@streamkit/core`, Kotlin/KMP Compose, Dart/Flutter, Swift/SwiftUI) MUST conform to this AST, incremental freezing contract, and healing rules, and MUST pass `fixtures/streaming-cases.json`.
 
@@ -39,16 +39,18 @@ Every block includes `id: string` and `isComplete: boolean`.
 - `paragraph`: `{ id, type: "paragraph", text: string, inlines?: InlineNode[], isComplete: boolean }`
 - `code`: `{ id, type: "code", language: string, code: string, isComplete: boolean }`
 - `math`: `{ id, type: "math", tex: string, display: true, isComplete: boolean }`
-- `list`: `{ id, type: "list", ordered: boolean, items: string[], itemInlines?: InlineNode[][], isComplete: boolean }`
+- `list`: `{ id, type: "list", ordered: boolean, items: string[], checked?: (boolean | null)[], itemInlines?: InlineNode[][], isComplete: boolean }`
 - `blockquote`: `{ id, type: "blockquote", text: string, inlines?: InlineNode[], isComplete: boolean }`
-- `table`: `{ id, type: "table", headers: string[], rows: string[][], headerInlines?: InlineNode[][], rowInlines?: InlineNode[][][], isComplete: boolean }`
+- `table`: `{ id, type: "table", headers: string[], rows: string[][], align?: ("left" | "center" | "right" | null)[], headerInlines?: InlineNode[][], rowInlines?: InlineNode[][][], isComplete: boolean }`
 - `thinking`: `{ id, type: "thinking", text: string, isComplete: boolean }`
 - `thematic_break`: `{ id, type: "thematic_break", isComplete: true }`
 
 ### Block-Level Parsing Edge Cases
+- **Single trailing newline:** Multi-line blocks (`paragraph`, `list`, `blockquote`, `table`) MUST NOT freeze solely because the buffer ends with a single trailing `\n`. They remain `isComplete: false` until a blank line (`\n\n`), a different block opener, or `finish()`.
 - **Multi-backtick fences:** A code fence opened with `N >= 3` backticks (e.g., `` ```` ``) is closed only by a line with at least `N` backticks and no trailing non-whitespace characters. While streaming (`!streamFinished`), a partial closing fence on the very last line matching `^`{1,N-1}$` MUST be hidden without prematurely finalizing the block.
 - **Display math (`$$...$$`):** Once a line starting with `$$` is encountered, subsequent lines belong to the `math` block until a closing `$$` line or `finish()`. Single-line `$$expr$$` is emitted immediately as a complete `math` block.
-- **Partial table detection:** When a candidate header row containing `|` is immediately followed on the next streaming line by a partial separator prefix (e.g., `| --` or `| :---:`), emit a `table` block with `rows: []` and `isComplete: false` instead of flashing raw pipe text as a paragraph.
+- **Partial table detection & code-safe pipes:** When a candidate header row containing `|` is immediately followed on the next streaming line by a partial separator prefix (e.g., `| --` or `| :---:`), emit a `table` block with `rows: []` and `isComplete: false` instead of flashing raw pipe text as a paragraph. Row splitting ignores `|` inside inline backtick spans and unescapes `\|`. Column alignments (`:---`, `:---:`, `---:`) are exposed in `align`.
+- **Task lists & continuations:** Unordered items starting with `[x] ` / `[X] ` / `[ ] ` populate `checked` (`true` / `false` / `null` for non-task items in mixed lists) and strip the checkbox marker from `items`. Indented non-list lines (`>= 2` spaces or `\t`) continue the preceding list item.
 - **Paragraph termination:** A paragraph stops before blank lines, code fences, display math (`$$`), `<think>` tags, headings, blockquotes, list items, thematic breaks (`---`, `***`, `___`), and table header+separator pairs.
 - **Mid-tag `<think>` buffering:** If the very last streaming line ends with an incomplete opening tag prefix of `<think>` (e.g., `<th`, `<thin`), hide that trailing prefix until the next chunk disambiguates whether it is a thinking block or literal text.
 - **CRLFs:** Normalize `\r\n` to `\n` before parsing.
@@ -61,10 +63,10 @@ When rendering text inside an active block (`isComplete: false`), implementation
 2. **Incomplete trailing link (`[label](url`):** If an unclosed `[label](...` appears at the tail without a closing `)`, strip the incomplete `(url` suffix and render `label` until `)` arrives.
 3. **Incomplete trailing link label (`[label`):** If an unclosed `[label` (no `]` yet) is at the tail outside inline code, keep literal text as-is (do not invent a URL) and avoid flickering brackets.
 4. **Multi-backtick inline code spans (`` ` `` / `` `` ``):** Match opening and closing backtick runs of equal length. If an inline code span is unclosed at the end of the text, append the matching number of backticks. Do NOT heal emphasis markers inside inline code spans.
-5. **LIFO emphasis stack (`***`, `**`, `*`, `~~`):** Track open inline delimiters on a stack outside inline code spans:
+5. **LIFO emphasis stack (`***`, `**`, `*`, `__`, `_`, `~~`):** Track open inline delimiters on a stack outside inline code spans:
    - `***` pushes/pops bold+italic cleanly.
-   - `**` toggles bold.
-   - `*` toggles italic.
+   - `**` / `__` toggles bold (`__` and `_` are intraword-safe so `foo_bar_baz` is never treated as emphasis).
+   - `*` / `_` toggles italic.
    - `~~` toggles strikethrough.
    - At the end of the string, close remaining unclosed delimiters in **LIFO (reverse)** order so `*italic **bold` heals as `*italic **bold***` and `**bold *italic` heals as `**bold *italic***`.
 6. **Inline math (`$...$`):** Only treat `$` as a math opener when not escaped (`\$`), not followed immediately by whitespace or a digit-only currency pattern (e.g., `$100` or `$5.99` stays literal text), and outside inline code. If an inline math span is genuinely open at the tail, append a closing `$`.

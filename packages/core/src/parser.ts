@@ -5,6 +5,7 @@ import type {
   StreamParser,
   StreamParserOptions,
   StreamSnapshot,
+  TableAlign,
 } from "./types.ts";
 
 const THINK_OPEN = "<think>";
@@ -26,19 +27,92 @@ function isPartialTableSeparator(line: string): boolean {
   return /^\|(?:\s*:?-*:?\s*\|?)+$/.test(trimmed);
 }
 
+/**
+ * Splits a Markdown table row on unescaped `|` characters outside backtick code spans.
+ */
 function splitTableRow(line: string): string[] {
-  const trimmed = line.trim().replace(/^\|/, "").replace(/\|$/, "");
-  return trimmed.split("|").map((cell) => cell.trim());
+  const trimmed = line.trim();
+  const start = trimmed.startsWith("|") ? 1 : 0;
+  const end =
+    trimmed.endsWith("|") && !trimmed.endsWith("\\|")
+      ? trimmed.length - 1
+      : trimmed.length;
+  const slice = trimmed.slice(start, Math.max(start, end));
+
+  const cells: string[] = [];
+  let current = "";
+  let openCodeRun = 0;
+
+  for (let i = 0; i < slice.length; i++) {
+    const ch = slice[i];
+    if (ch === "\\" && i + 1 < slice.length) {
+      // Unescape `\|` inside table cells; preserve other escapes
+      if (slice[i + 1] === "|") {
+        current += "|";
+        i++;
+        continue;
+      }
+      current += ch + slice[i + 1];
+      i++;
+      continue;
+    }
+    if (ch === "`") {
+      let run = 0;
+      while (i + run < slice.length && slice[i + run] === "`") run++;
+      if (openCodeRun === 0) {
+        openCodeRun = run;
+      } else if (run === openCodeRun) {
+        openCodeRun = 0;
+      }
+      current += "`".repeat(run);
+      i += run - 1;
+      continue;
+    }
+    if (ch === "|" && openCodeRun === 0) {
+      cells.push(current.trim());
+      current = "";
+      continue;
+    }
+    current += ch;
+  }
+
+  cells.push(current.trim());
+  return cells;
 }
 
-function isListItem(line: string): { ordered: boolean; text: string } | null {
+function parseTableAlign(separatorLine: string): TableAlign[] {
+  return splitTableRow(separatorLine).map((cell) => {
+    const left = cell.startsWith(":");
+    const right = cell.endsWith(":");
+    if (left && right) return "center";
+    if (left) return "left";
+    if (right) return "right";
+    return null;
+  });
+}
+
+function isListItem(line: string): { ordered: boolean; text: string; checked: boolean | null } | null {
   const unordered = line.match(/^\s*[-*+]\s+(.*)$/);
-  if (unordered) return { ordered: false, text: unordered[1] };
+  if (unordered) {
+    const task = unordered[1].match(/^\[([ xX])\]\s+(.*)$/);
+    if (task) {
+      return {
+        ordered: false,
+        text: task[2],
+        checked: task[1].toLowerCase() === "x",
+      };
+    }
+    return { ordered: false, text: unordered[1], checked: null };
+  }
 
   const ordered = line.match(/^\s*\d+[.)]\s+(.*)$/);
-  if (ordered) return { ordered: true, text: ordered[1] };
+  if (ordered) return { ordered: true, text: ordered[1], checked: null };
 
   return null;
+}
+
+function isListContinuation(line: string): boolean {
+  return /^(?: {2,}|\t+)\S/.test(line);
 }
 
 function isThinkOpenPrefix(trimmed: string): boolean {
@@ -57,11 +131,22 @@ function startsTable(lines: string[], index: number, streamFinished: boolean): b
   return false;
 }
 
+/**
+ * Returns true when a multi-line block (paragraph, list, blockquote, table) is
+ * genuinely terminated rather than paused right after a single trailing `\n`.
+ */
+function isConfirmedBlockEnd(lines: string[], endLine: number, streamFinished: boolean): boolean {
+  if (streamFinished) return true;
+  if (endLine >= lines.length) return false;
+  // A single trailing "\n" at EOF leaves one empty string at lines.length - 1.
+  // Wait for either a second "\n" (blank line) or the next line's content before freezing.
+  if (endLine === lines.length - 1 && lines[endLine] === "") return false;
+  return true;
+}
+
 type ParseTailResult = {
   blocks: StreamBlock[];
-  /** Number of leading blocks emitted from this tail that are permanently frozen. */
   newlyFrozenCount: number;
-  /** Number of lines consumed by `newlyFrozenCount` blocks (relative to `lines`). */
   consumedLines: number;
 };
 
@@ -80,9 +165,6 @@ function parseTail(
 
   const commitBlock = (block: StreamBlock, endLine: number): void => {
     blocks.push(block);
-    // Freeze leading contiguous complete blocks while streaming (or all when finished).
-    // Never advance the freeze cursor if a block is incomplete, or if it ended right on
-    // the very last line of a still-open stream where the next chunk could extend it.
     if (canStillFreeze && block.isComplete && (streamFinished || endLine < lines.length)) {
       newlyFrozenCount++;
       consumedLines = endLine;
@@ -173,7 +255,6 @@ function parseTail(
           break;
         }
         // Hide partial closing fence (1..N-1 backticks) on the very last streaming line
-        // without marking the code block complete.
         const atLastLine = i === lines.length - 1;
         if (
           !streamFinished &&
@@ -227,7 +308,6 @@ function parseTail(
             i++;
             break;
           }
-          // Hide single partial `$` closing marker on last streaming line
           if (!streamFinished && i === lines.length - 1 && curTrim === "$") {
             i++;
             break;
@@ -286,6 +366,7 @@ function parseTail(
       const headers = splitTableRow(line).map((cell) => healInlineMarkdown(cell));
       const rows: string[][] = [];
       const sepIsFull = isTableSeparator(lines[i + 1]);
+      const align = sepIsFull ? parseTableAlign(lines[i + 1]) : undefined;
       i += 2;
       if (sepIsFull) {
         while (i < lines.length && lines[i].trim() !== "" && lines[i].includes("|")) {
@@ -293,7 +374,7 @@ function parseTail(
           i++;
         }
       }
-      const isComplete = streamFinished || (sepIsFull && i < lines.length);
+      const isComplete = sepIsFull && isConfirmedBlockEnd(lines, i, streamFinished);
       const block: StreamBlock = {
         id: nextId(),
         type: "table",
@@ -301,6 +382,9 @@ function parseTail(
         rows,
         isComplete,
       };
+      if (align) {
+        block.align = align;
+      }
       if (parseInlines) {
         block.headerInlines = headers.map((h) => parseInlineMarkdown(h));
         block.rowInlines = rows.map((row) => row.map((cell) => parseInlineMarkdown(cell)));
@@ -316,7 +400,7 @@ function parseTail(
         quoteLines.push(lines[i].trim().replace(/^>\s?/, ""));
         i++;
       }
-      const isComplete = streamFinished || i < lines.length;
+      const isComplete = isConfirmedBlockEnd(lines, i, streamFinished);
       const joined = quoteLines.join("\n");
       const text = isComplete ? joined : healInlineMarkdown(joined);
       const block: StreamBlock = {
@@ -332,18 +416,33 @@ function parseTail(
       continue;
     }
 
-    // 8. Ordered / Unordered List
+    // 8. Ordered / Unordered / Task List (with indented continuation support)
     const listStart = isListItem(line);
     if (listStart) {
       const ordered = listStart.ordered;
       const items: string[] = [];
+      const checked: (boolean | null)[] = [];
+      let hasTaskItem = false;
+
       while (i < lines.length) {
         const item = isListItem(lines[i]);
-        if (!item || item.ordered !== ordered) break;
-        items.push(item.text);
-        i++;
+        if (item && item.ordered === ordered) {
+          items.push(item.text);
+          checked.push(item.checked);
+          if (item.checked !== null) hasTaskItem = true;
+          i++;
+          continue;
+        }
+        // Attach indented continuation lines to the current list item
+        if (items.length > 0 && isListContinuation(lines[i])) {
+          items[items.length - 1] += `\n${lines[i].trim()}`;
+          i++;
+          continue;
+        }
+        break;
       }
-      const isComplete = streamFinished || i < lines.length;
+
+      const isComplete = isConfirmedBlockEnd(lines, i, streamFinished);
       if (!isComplete && items.length > 0) {
         items[items.length - 1] = healInlineMarkdown(items[items.length - 1]);
       }
@@ -354,6 +453,9 @@ function parseTail(
         items,
         isComplete,
       };
+      if (hasTaskItem) {
+        block.checked = checked;
+      }
       if (parseInlines) {
         block.itemInlines = items.map((item) => parseInlineMarkdown(item));
       }
@@ -384,7 +486,7 @@ function parseTail(
       i++;
     }
 
-    const isComplete = streamFinished || i < lines.length;
+    const isComplete = isConfirmedBlockEnd(lines, i, streamFinished);
     const rawPara = paraLines.join("\n");
     const text = isComplete ? rawPara : healInlineMarkdown(rawPara);
     const block: StreamBlock = {
@@ -440,19 +542,17 @@ export function createStreamParser(options: StreamParserOptions = {}): StreamPar
       for (let k = 0; k < newlyFrozenCount; k++) {
         frozenBlocks.push(blocks[k]);
       }
-      // Advance character offset past the exact lines consumed by newly frozen blocks.
       if (consumedLines >= tailLines.length) {
         frozenCharOffset = normalized.length;
       } else {
         let offset = frozenCharOffset;
         for (let l = 0; l < consumedLines; l++) {
-          offset += tailLines[l].length + 1; // +1 for '\n'
+          offset += tailLines[l].length + 1;
         }
         frozenCharOffset = Math.min(offset, normalized.length);
       }
     }
 
-    // Build snapshot reusing frozen block references identically.
     const activeBlocks = blocks.slice(newlyFrozenCount);
     cachedBlocks = activeBlocks.length === 0 ? frozenBlocks.slice() : frozenBlocks.concat(activeBlocks);
     return getSnapshot();
@@ -463,7 +563,6 @@ export function createStreamParser(options: StreamParserOptions = {}): StreamPar
       if (!chunk) return getSnapshot();
       isComplete = false;
       raw += chunk;
-      // Handle CRLF split across chunk boundaries safely
       const normalizedChunk = chunk.replace(/\r\n/g, "\n");
       if (normalized.endsWith("\r") && normalizedChunk.startsWith("\n")) {
         normalized = normalized.slice(0, -1) + normalizedChunk;

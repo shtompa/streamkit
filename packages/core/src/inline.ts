@@ -10,6 +10,10 @@ function pushText(nodes: InlineNode[], value: string): void {
   }
 }
 
+function isWordChar(ch: string | undefined): boolean {
+  return ch !== undefined && /[A-Za-z0-9]/.test(ch);
+}
+
 function findClosingBackticks(str: string, from: number, len: number): number {
   let i = from;
   while (i < str.length) {
@@ -67,6 +71,91 @@ function isLikelyInlineMath(str: string, pos: number): boolean {
   const rest = str.slice(pos + 1);
   if (/^\d+(?:[.,]\d+)*(?:$|[\s,.;:!?)/])/.test(rest)) return false;
   return true;
+}
+
+/**
+ * Finds the matching closing double-delimiter (`**`, `__`, `~~`) while skipping
+ * backslash escapes, inline code spans, and single-delimiter runs properly so
+ * `**bold *ital***` matches the trailing `**` (leaving `*ital*` nested inside).
+ */
+function findClosingDouble(str: string, from: number, ch: string, intrawordGuard: boolean): number {
+  let openSingle = false;
+  let i = from;
+
+  while (i < str.length) {
+    if (str[i] === "\\") {
+      i += 2;
+      continue;
+    }
+    if (str[i] === "`") {
+      let run = 0;
+      while (i + run < str.length && str[i + run] === "`") run++;
+      const close = findClosingBackticks(str, i + run, run);
+      if (close !== -1) {
+        i = close + run;
+        continue;
+      }
+      i += run;
+      continue;
+    }
+    if (str[i] === ch) {
+      let run = 0;
+      while (i + run < str.length && str[i + run] === ch) run++;
+      if (run >= 2) {
+        const canClose = !intrawordGuard || !isWordChar(str[i + run]);
+        if (canClose) {
+          // For `***` when a single delimiter is open inside, keep the first `*`
+          // to close the inner emphasis and use the trailing `**` to close strong.
+          if (run >= 3 && openSingle) {
+            return i + run - 2;
+          }
+          return i;
+        }
+      } else if (run === 1) {
+        if (!intrawordGuard || (!isWordChar(str[i - 1]) && !openSingle) || (!isWordChar(str[i + 1]) && openSingle)) {
+          openSingle = !openSingle;
+        }
+      }
+      i += run;
+      continue;
+    }
+    i++;
+  }
+  return -1;
+}
+
+function findClosingSingle(str: string, from: number, ch: string, intrawordGuard: boolean): number {
+  let i = from;
+  while (i < str.length) {
+    if (str[i] === "\\") {
+      i += 2;
+      continue;
+    }
+    if (str[i] === "`") {
+      let run = 0;
+      while (i + run < str.length && str[i + run] === "`") run++;
+      const close = findClosingBackticks(str, i + run, run);
+      if (close !== -1) {
+        i = close + run;
+        continue;
+      }
+      i += run;
+      continue;
+    }
+    if (str[i] === ch) {
+      let run = 0;
+      while (i + run < str.length && str[i + run] === ch) run++;
+      if (run === 1) {
+        if (!intrawordGuard || !isWordChar(str[i + 1])) {
+          return i;
+        }
+      }
+      i += run;
+      continue;
+    }
+    i++;
+  }
+  return -1;
 }
 
 /**
@@ -180,7 +269,20 @@ export function parseInlineMarkdown(input: string): InlineNode[] {
 
     // Strong (**...**)
     if (input.startsWith("**", i)) {
-      const close = input.indexOf("**", i + 2);
+      const close = findClosingDouble(input, i + 2, "*", false);
+      if (close !== -1) {
+        nodes.push({
+          type: "strong",
+          children: parseInlineMarkdown(input.slice(i + 2, close)),
+        });
+        i = close + 2;
+        continue;
+      }
+    }
+
+    // Strong (__...__) with intraword guard
+    if (input.startsWith("__", i) && !isWordChar(input[i - 1])) {
+      const close = findClosingDouble(input, i + 2, "_", true);
       if (close !== -1) {
         nodes.push({
           type: "strong",
@@ -193,7 +295,7 @@ export function parseInlineMarkdown(input: string): InlineNode[] {
 
     // Strikethrough (~~...~~)
     if (input.startsWith("~~", i)) {
-      const close = input.indexOf("~~", i + 2);
+      const close = findClosingDouble(input, i + 2, "~", false);
       if (close !== -1) {
         nodes.push({
           type: "strikethrough",
@@ -206,17 +308,20 @@ export function parseInlineMarkdown(input: string): InlineNode[] {
 
     // Emphasis (*...*)
     if (ch === "*") {
-      let close = -1;
-      for (let j = i + 1; j < input.length; j++) {
-        if (input[j] === "\\") {
-          j++;
-          continue;
-        }
-        if (input[j] === "*" && input[j + 1] !== "*" && input[j - 1] !== "*") {
-          close = j;
-          break;
-        }
+      const close = findClosingSingle(input, i + 1, "*", false);
+      if (close !== -1) {
+        nodes.push({
+          type: "emphasis",
+          children: parseInlineMarkdown(input.slice(i + 1, close)),
+        });
+        i = close + 1;
+        continue;
       }
+    }
+
+    // Emphasis (_..._) with intraword guard
+    if (ch === "_" && !isWordChar(input[i - 1])) {
+      const close = findClosingSingle(input, i + 1, "_", true);
       if (close !== -1) {
         nodes.push({
           type: "emphasis",

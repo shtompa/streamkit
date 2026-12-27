@@ -13,6 +13,7 @@ export type {
   StreamParser,
   StreamParserOptions,
   StreamSnapshot,
+  TableAlign,
   TableBlock,
   ThematicBreakBlock,
   ThinkingBlock,
