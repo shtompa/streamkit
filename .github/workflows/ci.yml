@@ -42,14 +42,11 @@ jobs:
 
   swift:
     name: Swift Package Manager (StreamKit)
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
+    container: swift:6.0
     steps:
       - uses: actions/checkout@v4
-      - name: Check if Swift package is present
-        id: check
-        run: test -f packages/swift/Package.swift && echo "exists=true" >> "$GITHUB_OUTPUT" || echo "exists=false" >> "$GITHUB_OUTPUT"
       - name: Run swift test
-        if: steps.check.outputs.exists == 'true'
         working-directory: packages/swift
         run: swift test
 
