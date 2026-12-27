@@ -1,6 +1,6 @@
 {
   "name": "streamkit",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "private": true,
   "description": "Cross-platform AI / LLM Streaming Chat & Partial-Markdown Kit",
   "license": "MIT",

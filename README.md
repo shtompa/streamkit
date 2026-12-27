@@ -45,29 +45,22 @@ LLM API stream (SSE / NDJSON)
 
 StreamKit is zero-dependency on every platform. Today, packages are ready to consume directly from GitHub (`v0.5.0`) or publish to your own registry via `maven-publish` (not yet published to npm, pub.dev, or Maven Central).
 
-### Kotlin / Android / Compose Multiplatform (`com.shtompa.streamkit`)
+### Kotlin / Android / Compose Multiplatform (JitPack — Zero Auth)
 
-Published automatically to **GitHub Packages** on every `v*` release tag (`packages/compose/build.gradle.kts`). Because GitHub Packages requires authentication even for public repositories, supply a GitHub username and personal access token (`read:packages` scope):
+Published automatically via **JitPack** (`jitpack.yml` builds `packages/compose` on demand for any `v*` tag — no tokens or logins required):
 
 ```kotlin
 // settings.gradle.kts
 dependencyResolutionManagement {
     repositories {
-        maven {
-            name = "GitHubPackages"
-            url = uri("https://maven.pkg.github.com/shtompa/streamkit")
-            credentials {
-                username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GITHUB_ACTOR")
-                password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("GITHUB_TOKEN")
-            }
-        }
+        maven { url = uri("https://jitpack.io") }
         mavenCentral()
     }
 }
 
 // build.gradle.kts
 dependencies {
-    implementation("com.shtompa.streamkit:streamkit:0.7.0")
+    implementation("com.github.shtompa:streamkit:v0.7.1")
 }
 ```
 
