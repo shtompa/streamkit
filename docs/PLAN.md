@@ -4,7 +4,7 @@
 
 ## Positioning & Key Architectural Decisions
 
-- **Why not just another React markdown renderer?** Tools like `streamdown` + `remend` already serve React-only Markdown rendering. StreamKit's moat is **cross-platform parity from one spec**, **zero external dependencies**, **true O(active-block) block freezing**, **AI-native primitives** (`<think>`, partial math, partial tables, smart auto-scroll), and **`llms.txt`-first discoverability**.
+- **Why not just another React markdown renderer?** Tools like `streamdown` + `remend` already serve React-only Markdown rendering. StreamKit's moat is **cross-platform parity from one spec**, **zero external dependencies**, **true O(active-block) block freezing**, and **streaming-first primitives** (`<think>`, partial math, partial tables, smart auto-scroll).
 - **Core Architecture:** Spec-First + Zero-Dep Native Ports (TS, Kotlin/KMP, Dart, Swift) verified against `fixtures/streaming-cases.json`. No heavy Rust/WASM/FFI toolchain required to contribute or install.
 - **Inline Rendering Strategy:** Keep healed `text` on every block for drop-in compatibility with existing Markdown renderers, **plus** an optional lightweight `InlineNode[]` AST (`parseInlineMarkdown`) so thin UI layers can render identically across all platforms with zero extra deps.
 - **Deferred (Post-v1):** Pluggable custom XML/tag blocks (`<artifact>`, `<tool_call>`), heavy built-in syntax highlighters/diagram renderers (keep adapters pluggable so core stays tiny).
@@ -14,7 +14,6 @@
 ### Phase 0: Spec & Repo Foundation ✅ (Upgraded to v0.2.0 Draft)
 - Canonical AST, incremental block-freezing contract, stack-based healing, and lightweight `InlineNode[]` spec (`spec/schema.md`).
 - Cross-language golden streaming test fixtures (`fixtures/streaming-cases.json`).
-- AI-agent integration guide (`llms.txt`).
 
 ### Phase 1: Core Engine Hardening + Web & Adapters
 - **Upgrade `@streamkit/core`:**
