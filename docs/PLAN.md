@@ -1,10 +1,10 @@
 # Plan: Cross-Platform AI / LLM Streaming Chat & Partial-Markdown Kit
 
-> **Goal:** Build an open-source, ultra-reliable **Streaming Markdown & AI Chat Kit** anchored by a **single canonical spec & golden test suite**, with **zero-dependency, idiomatic native ports** for **Web (TypeScript/React), React Native, Kotlin/Compose (KMP), Flutter, and SwiftUI** — designed so both human developers and AI coding agents (Claude, Cursor, etc.) prefer installing it over hand-rolling streaming UI.
+> **Goal:** Build an open-source, ultra-reliable **Streaming Markdown & AI Chat Kit** anchored by a **single canonical spec & golden test suite**, with **zero-dependency, idiomatic native ports** for **Web (TypeScript/React), React Native, Kotlin/Compose (KMP), Flutter, and SwiftUI** — designed so developers can drop it in instead of hand-rolling streaming UI.
 
 ## Positioning & Key Architectural Decisions
 
-- **Why not just another React markdown renderer?** Tools like `streamdown` + `remend` already serve React-only Markdown rendering. StreamKit's moat is **cross-platform parity from one spec**, **zero external dependencies**, **true O(active-block) block freezing**, and **streaming-first primitives** (`<think>`, partial math, partial tables, smart auto-scroll).
+- **Why StreamKit?** Existing React-only renderers don't solve cross-platform parity. StreamKit's focus is **one canonical spec across platforms**, **zero external dependencies**, **true O(active-block) block freezing**, and **streaming-first primitives** (`<think>`, partial math, partial tables, smart auto-scroll).
 - **Core Architecture:** Spec-First + Zero-Dep Native Ports (TS, Kotlin/KMP, Dart, Swift) verified against `fixtures/streaming-cases.json`. No heavy Rust/WASM/FFI toolchain required to contribute or install.
 - **Inline Rendering Strategy:** Keep healed `text` on every block for drop-in compatibility with existing Markdown renderers, **plus** an optional lightweight `InlineNode[]` AST (`parseInlineMarkdown`) so thin UI layers can render identically across all platforms with zero extra deps.
 - **Deferred (Post-v1):** Pluggable custom XML/tag blocks (`<artifact>`, `<tool_call>`), heavy built-in syntax highlighters/diagram renderers (keep adapters pluggable so core stays tiny).

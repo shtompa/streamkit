@@ -82,51 +82,67 @@ parseInlineMarkdown("**bold *ital*** and `x` and $e^x$");
 // ]
 ```
 
+### Stream Adapters (`@streamkit/adapters`)
+
+Zero-dependency `ReadableStream` / SSE / NDJSON adapters for major LLM APIs:
+
+```ts
+import { fromOpenAI, fromAnthropic, fromGemini, fromOllama } from "@streamkit/adapters";
+import { createStreamParser } from "@streamkit/core";
+
+const response = await fetch("/api/chat", { method: "POST" });
+const parser = createStreamParser({ parseInlines: true });
+
+// Swap with fromAnthropic(response), fromGemini(response), or fromOllama(response)
+for await (const chunk of fromOpenAI(response)) {
+  const { blocks, frozenCount } = parser.push(chunk);
+}
+const finalSnapshot = parser.finish();
+```
+
+`fromAnthropic()` wraps `thinking_delta` events in `<think>...</think>` automatically (disable with `{ includeThinking: false }`).
+
+### Headless React Hooks (`@streamkit/react`)
+
+```tsx
+import { fromOpenAI } from "@streamkit/adapters";
+import {
+  useStreamMarkdown,
+  useSmartScroll,
+  useCopyCode,
+  useThinkingBlock,
+} from "@streamkit/react";
+
+const stream = useStreamMarkdown(fromOpenAI(response), { parseInlines: true });
+const scroll = useSmartScroll<HTMLDivElement>(stream.raw, { threshold: 48 });
+const copy = useCopyCode();
+const thinking = useThinkingBlock(false);
+```
+
+- `stream.frozen` holds immutable completed blocks; `stream.active` holds the trailing block(s).
+- Pure state controllers (`createSmartScrollController`, `createThinkingController`, `splitSnapshotBlocks`) are also exported from `@streamkit/react/controllers` with zero React dependency.
+
 ---
 
 ## Verification Proof & Benchmark
 
 ### Test Suite (`npm test`)
 
-All 21 cross-language golden fixtures and 8 core unit tests pass directly via Node's built-in test runner:
+All 40 tests across `@streamkit/core`, `@streamkit/adapters`, and `@streamkit/react` pass via Node's built-in test runner:
 
 ```text
-> streamkit@0.1.0 test
-> node --test packages/core/test/*.test.ts
+> streamkit@0.2.0 test
+> node --test packages/core/test/*.test.ts packages/adapters/test/*.test.ts packages/react/test/*.test.ts
 
-✔ golden fixture: basic_heading_and_paragraph
-✔ golden fixture: unclosed_code_fence_streaming
-✔ golden fixture: four_backtick_fence_hides_partial_close
-✔ golden fixture: closed_code_fence_followed_by_text
-✔ golden fixture: thinking_block_streaming
-✔ golden fixture: thinking_mid_tag_prefix_buffered
-✔ golden fixture: partial_link_healing
-✔ golden fixture: partial_image_stripped_while_streaming
-✔ golden fixture: nested_emphasis_lifo_healing
-✔ golden fixture: unordered_list_streaming
-✔ golden fixture: partial_table_streaming
-✔ golden fixture: partial_table_separator_no_flash
-✔ golden fixture: display_math_streaming
-✔ golden fixture: display_math_single_line
-✔ golden fixture: paragraph_terminated_by_thematic_break
-✔ golden fixture: inline_math_vs_currency
-✔ golden fixture: table_survives_single_trailing_newline
-✔ golden fixture: table_code_pipe_and_escaped_pipe
-✔ golden fixture: list_with_indented_continuation
-✔ golden fixture: task_list_streaming
-✔ golden fixture: underscore_emphasis_intraword_safe
-✔ healInlineMarkdown closes dangling inline markers with LIFO stack
-✔ parseInlineMarkdown handles nested strong/emphasis and underscores
-✔ single trailing newline does not prematurely freeze multi-line blocks
-✔ parseInlineMarkdown produces lightweight cross-platform AST
-✔ parseInlines option attaches inline AST to text-bearing blocks
-✔ incremental freezing preserves object references and IDs across pushes
-✔ handles CRLF split across chunk boundaries
-✔ finish marks all blocks complete and reset clears state
-ℹ tests 29
-ℹ pass 29
+ℹ tests 40
+ℹ pass 40
 ℹ fail 0
+ℹ duration_ms 101.99
 ```
+
+- **`@streamkit/core`:** 21 golden fixtures + 8 unit/regression tests
+- **`@streamkit/adapters`:** 7 tests (SSE chunk splits, OpenAI Chat & Responses API, Anthropic text + thinking, Gemini, Ollama NDJSON)
+- **`@streamkit/react`:** 4 tests (smart scroll pinning/yielding, thinking duration controller, frozen/active slice splitting)
 
 ### Streaming Benchmark (`npm run bench`)
 
@@ -186,17 +202,21 @@ streamkit/
 ├── docs/
 │   └── PLAN.md                   # Multi-platform roadmap & architecture decisions
 ├── packages/
-│   └── core/                     # @streamkit/core (zero dependencies)
+│   ├── core/                     # @streamkit/core (zero dependencies)
+│   │   ├── package.json
+│   │   ├── tsconfig.json
+│   │   ├── src/                  # index, types, heal, inline, parser
+│   │   └── test/parser.test.ts
+│   ├── adapters/                 # @streamkit/adapters (zero dependencies)
+│   │   ├── package.json
+│   │   ├── tsconfig.json
+│   │   ├── src/                  # index, sse, providers (OpenAI, Anthropic, Gemini, Ollama)
+│   │   └── test/adapters.test.ts
+│   └── react/                    # @streamkit/react (headless hooks + pure controllers)
 │       ├── package.json
-│       ├── tsconfig.json         # Strict TS config for dist/ (.js + .d.ts) builds
-│       ├── src/
-│       │   ├── index.ts          # Public exports
-│       │   ├── types.ts          # StreamBlock, InlineNode, TableAlign, StreamSnapshot
-│       │   ├── heal.ts           # LIFO stack-based inline Markdown healer
-│       │   ├── inline.ts         # Lightweight InlineNode[] parser
-│       │   └── parser.ts         # Incremental tail-cursor block-freezing parser
-│       └── test/
-│           └── parser.test.ts    # Golden fixture runner & regression tests
+│       ├── tsconfig.json
+│       ├── src/                  # index, controllers, hooks
+│       └── test/controllers.test.ts
 ├── LICENSE                       # MIT
 └── package.json                  # Workspace root
 ```
@@ -207,9 +227,8 @@ streamkit/
 
 | Phase | Deliverables | Status |
 |---|---|---|
-| **Phase 0** | Shared spec (`v0.2.0 Draft`) & golden fixture suite | Done |
-| **Phase 1** | `@streamkit/core` incremental parser, LIFO healer, `InlineNode[]`, table `align`, task lists, benchmark | Done |
-| **Phase 1** | `@streamkit/adapters` (OpenAI, Anthropic, Gemini, Ollama, SSE) & `@streamkit/react` | Planned |
+| **Phase 0** | Shared spec (`v0.2.0`) & golden fixture suite | Done |
+| **Phase 1** | `@streamkit/core`, `@streamkit/adapters`, `@streamkit/react`, benchmark | Done |
 | **Phase 2** | `@streamkit/react-native` & `streamkit-compose` (Kotlin Multiplatform) | Planned |
 | **Phase 3** | `streamkit_flutter` (Dart) & `StreamKitSwiftUI` (Swift Package Manager) | Planned |
 | **Phase 4** | Docs site, optional plugin registry | Planned |
@@ -219,3 +238,7 @@ Full details in [`docs/PLAN.md`](./docs/PLAN.md).
 ## License
 
 [MIT](./LICENSE)
+
+## Trademarks
+
+All product and platform names referenced for interoperability (including OpenAI, Anthropic, Google Gemini, Ollama, React, React Native, Kotlin, Compose, Flutter, Dart, Swift, and SwiftUI) are trademarks of their respective owners. StreamKit is an independent open-source project and is not affiliated with or endorsed by any of these organizations.

@@ -1,6 +1,6 @@
 {
   "name": "streamkit",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Cross-platform AI / LLM Streaming Chat & Partial-Markdown Kit",
   "license": "MIT",
@@ -9,8 +9,10 @@
     "packages/*"
   ],
   "scripts": {
-    "test": "node --test packages/core/test/*.test.ts",
+    "test": "node --test packages/core/test/*.test.ts packages/adapters/test/*.test.ts packages/react/test/*.test.ts",
     "test:core": "node --test packages/core/test/*.test.ts",
+    "test:adapters": "node --test packages/adapters/test/*.test.ts",
+    "test:react": "node --test packages/react/test/*.test.ts",
     "bench": "node scripts/bench.ts"
   },
   "engines": {
