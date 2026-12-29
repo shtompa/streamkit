@@ -1,0 +1,13 @@
+title = "StreamKit gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Ignore build outputs and fixtures containing synthetic markdown"
+paths = [
+  '''node_modules/''',
+  '''\.build/''',
+  '''\.gradle/''',
+  '''\.dart_tool/''',
+]

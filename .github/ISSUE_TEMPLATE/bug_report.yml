@@ -1,0 +1,44 @@
+name: Bug Report
+description: Report a bug or cross-platform parity mismatch in StreamKit
+title: "fix: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! For **security vulnerabilities**, please use [Private Vulnerability Reporting](https://github.com/shtompa/streamkit/security/advisories/new) instead of a public issue.
+  - type: checkboxes
+    id: packages
+    attributes:
+      label: Affected package(s)
+      options:
+        - label: "@streamkit/core"
+        - label: "@streamkit/adapters"
+        - label: "@streamkit/react"
+        - label: "@streamkit/react-native"
+        - label: "compose (Kotlin Multiplatform)"
+        - label: "streamkit_flutter (Dart / Flutter)"
+        - label: "StreamKit (Swift)"
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What happened vs. what you expected to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Reproduction
+      description: Provide the input chunks / markdown fixture and observed output.
+      placeholder: |
+        Input chunks: ["**hel", "lo**"]
+        Expected: ...
+        Actual: ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version & Runtime
+      placeholder: "e.g., v0.7.1, Node 22 / Kotlin 2.0 / Dart 3 / Swift 6"

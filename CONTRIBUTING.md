@@ -18,7 +18,16 @@ Thanks for contributing! StreamKit follows a simple, strict workflow so `main` s
    - `spec/schema.md`
    - `fixtures/streaming-cases.json`
    - All affected platform ports (`core`, `compose`, `flutter`, `swift`)
-5. **Squash and merge.** Merged PR branches are deleted automatically.
+5. **Squash and merge.** Only squash merging is enabled; linear history and resolved review threads are required, and merged PR branches are deleted automatically.
+
+## Security & Quality Standards
+
+- **Report vulnerabilities privately** via GitHub Private Vulnerability Reporting — see [SECURITY.md](./SECURITY.md).
+- **Zero runtime dependencies** are expected across all StreamKit packages.
+- **No secrets in git.** GitHub secret scanning, push protection, and CI `gitleaks` scans are enabled.
+- **Workflow security.** All GitHub Actions workflows enforce least-privilege `permissions:`, `persist-credentials: false`, commit-SHA pinning, `actionlint`, and CodeQL scanning (`actions` and `javascript-typescript`).
+- **Release tag immutability.** `v*` release tags are protected by a repository ruleset against update, force-push, and deletion.
+- **Formatting & line endings.** Follow `.editorconfig` and `.gitattributes` (UTF-8, LF).
 
 ## Running Checks Locally
 
