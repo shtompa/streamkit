@@ -1,0 +1,11 @@
+# Default code owner for all changes
+* @shtompa
+
+# Security, CI/CD, and release configuration
+/.github/ @shtompa
+/SECURITY.md @shtompa
+/.gitleaks.toml @shtompa
+
+# Cross-language specification and parity fixtures
+/spec/ @shtompa
+/fixtures/ @shtompa

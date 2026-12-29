@@ -1,0 +1,57 @@
+version: 2
+
+updates:
+  # Keep SHA-pinned GitHub Actions up to date
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "ci(deps)"
+    labels:
+      - "dependencies"
+      - "ci"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Kotlin Multiplatform / Gradle (packages/compose)
+  - package-ecosystem: "gradle"
+    directory: "/packages/compose"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+    labels:
+      - "dependencies"
+      - "kotlin"
+
+  # Dart / Flutter dev dependencies (packages/flutter)
+  - package-ecosystem: "pub"
+    directory: "/packages/flutter"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+    labels:
+      - "dependencies"
+      - "dart"
+
+  # Note: npm (/) and swift (/packages/swift) currently have zero runtime/dev
+  # dependencies and no lockfiles. Re-enable them here once dependencies are added.

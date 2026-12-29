@@ -1,0 +1,26 @@
+name: Feature Request
+description: Propose a new feature or specification update for StreamKit
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What use case or limitation does this address?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the API, spec change, or cross-platform behavior you envision.
+    validations:
+      required: true
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: StreamKit Guidelines
+      options:
+        - label: Compatible with zero runtime dependencies
+        - label: Can be represented consistently in `spec/schema.md` and `fixtures/streaming-cases.json`
